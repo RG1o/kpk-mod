@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "kpk",
-  "version": "1.0.39",
+  "version": "1.0.43",
   "icon": "assets/kpk/icon.png",
   "name": "KPK Tablet Map",
   "description": "Handheld 3D tablet that shows the world map of your installed map mod.",
