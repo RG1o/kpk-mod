@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build/kpk-1.0.39.jar against the game files the Modrinth App already downloaded (no Gradle).
+# Builds build/kpk-1.0.43.jar against the game files the Modrinth App already downloaded (no Gradle).
 set -e
 cd "$(dirname "$0")"
 META="$APPDATA/ModrinthApp/meta"
@@ -18,5 +18,5 @@ printf -- '--release 25 -proc:none -encoding UTF-8 -d build/classes -cp "%s"\n' 
 find src -name '*.java' >> build/javac.args
 "$JDK/javac" @build/javac.args
 cp -r res/. build/classes/
-"$JDK/jar" --create --file build/kpk-1.0.39.jar -C build/classes .
-echo "OK: build/kpk-1.0.39.jar"
+"$JDK/jar" --create --file build/kpk-1.0.43.jar -C build/classes .
+echo "OK: build/kpk-1.0.43.jar"

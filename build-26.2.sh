@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build-26.2/kpk-1.0.39-mc26.2.jar: the 26.3 sources with the few names that differ in 26.2 put back.
+# Builds build-26.2/kpk-1.0.43-mc26.2.jar: the 26.3 sources with the few names that differ in 26.2 put back.
 set -e
 cd "$(dirname "$0")"
 M="$APPDATA/ModrinthApp"
@@ -23,5 +23,5 @@ printf -- '--release 25 -proc:none -encoding UTF-8 -d %s/classes -cp "%s"\n' $O 
 find $O/port/src -name '*.java' >> $O/javac.args
 "$JDK/javac" @$O/javac.args
 cp -r $O/port/res/. $O/classes/
-"$JDK/jar" --create --file $O/kpk-1.0.39-mc26.2.jar -C $O/classes .
-echo "OK: $O/kpk-1.0.39-mc26.2.jar"
+"$JDK/jar" --create --file $O/kpk-1.0.43-mc26.2.jar -C $O/classes .
+echo "OK: $O/kpk-1.0.43-mc26.2.jar"
