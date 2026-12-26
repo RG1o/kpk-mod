@@ -214,12 +214,6 @@ public class TabletScreen extends Screen {
             viewH = (window.getHeight() + essentialScale() - 1) / essentialScale();
         }
         mapScale = Math.min(glassW / (float) viewW, glassH / (float) viewH);
-        if (inner != null) {
-            var w = minecraft.getWindow();
-            KpkClient.LOG.info("[diag] layout {} window {}x{} gui {}x{} scale {} view {}x{} glass {},{} {}x{}",
-                    inner.getClass().getName(), w.getScreenWidth(), w.getScreenHeight(), width, height, w.getGuiScale(),
-                    viewW, viewH, glassX, glassY, glassW, glassH);
-        }
         mapX = glassX + (glassW - viewW * mapScale) / 2;
         mapY = glassY + (glassH - viewH * mapScale) / 2;
     }
@@ -592,7 +586,6 @@ public class TabletScreen extends Screen {
         var window = minecraft.getWindow();
         return Math.min(Math.clamp(window.getWidth() / 650, 1, 4), Math.clamp(window.getHeight() / 360, 1, 4));
     }
-    private int drags;
 
     @Override
     public void tick() {
@@ -678,10 +671,7 @@ public class TabletScreen extends Screen {
             sized(() -> Essential.click(mapped.x(), mapped.y(), mapped.button(), true));
             // a screen Essential has just opened must not get the same click
             if (minecraft.gui.screen() == this && inner == before) {
-                drags = 0;
-                boolean taken = inner.mouseClicked(mapped, doubleClick);
-                KpkClient.LOG.info("[diag] click {},{} button {} screen {} taken {} focused {}",
-                        (int) mapped.x(), (int) mapped.y(), mapped.button(), inner.getClass().getName(), taken, inner.getFocused());
+                inner.mouseClicked(mapped, doubleClick);
             }
         });
         return true;
@@ -690,12 +680,10 @@ public class TabletScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent pressed) {
         MouseButtonEvent event = real(pressed);
-        // some releases arrive with the button still down, which would end the drag of a slider
+        // Essential sends releases of its own while the button is still down, which would end the drag of a slider
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && leftDown()) {
-            KpkClient.LOG.info("[diag] ignored a release with the button held", new Throwable());
             return true;
         }
-        KpkClient.LOG.info("[diag] release after {} drags", drags);
         if (inner != null && ready()) forward(() -> {
             sized(() -> Essential.click(0, 0, 0, false));
             inner.mouseReleased(map(event));
@@ -706,11 +694,7 @@ public class TabletScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent pressed, double dx, double dy) {
         MouseButtonEvent event = real(pressed);
-        if (inner != null && ready()) forward(() -> {
-            if (drags++ % 10 == 0) KpkClient.LOG.info("[diag] drag {} at {} dragging {} focused {}", drags,
-                    (int) map(event).x(), inner.isDragging(), inner.getFocused());
-            inner.mouseDragged(map(event), dx / mapScale, dy / mapScale);
-        });
+        if (inner != null && ready()) forward(() -> inner.mouseDragged(map(event), dx / mapScale, dy / mapScale));
         return true;
     }
 
