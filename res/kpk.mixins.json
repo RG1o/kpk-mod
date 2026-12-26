@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "ua.kpk.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["GuiMixin", "HumanoidModelMixin", "MouseHandlerAccessor", "HudMixin", "HandsMixin", "MouseHandlerMixin", "KeyMappingAccessor", "GuiGraphicsAccessor", "GuiGraphicsMixin", "ConfluxScissorMixin", "WindowMixin", "XaeroMinimapMixin", "InventoryBagMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
