@@ -94,6 +94,7 @@ public class TabletScreen extends Screen {
 
     @Override
     protected void init() {
+        keepOwnSize();
         layout();
         swapping = false;
         if (inner != null) forward(() -> initInner());
@@ -209,11 +210,16 @@ public class TabletScreen extends Screen {
         if (Essential.owns(inner)) {
             // Essential picks its own, finer GUI scale for its screens; give them that room or their edges are cut off
             var window = minecraft.getWindow();
-            double zoom = Math.min(window.calculateScale(minecraft.options.guiScale().get(), minecraft.isEnforceUnicode()), Math.min(fit(window.getScreenWidth(), 640), fit(window.getScreenHeight(), 360)));
-            viewW = (int) Math.round(window.getScreenWidth() / zoom);
-            viewH = (int) Math.round(window.getScreenHeight() / zoom);
+            viewW = (window.getWidth() + essentialScale() - 1) / essentialScale();
+            viewH = (window.getHeight() + essentialScale() - 1) / essentialScale();
         }
         mapScale = Math.min(glassW / (float) viewW, glassH / (float) viewH);
+        if (inner != null) {
+            var w = minecraft.getWindow();
+            KpkClient.LOG.info("[diag] layout {} window {}x{} gui {}x{} scale {} view {}x{} glass {},{} {}x{}",
+                    inner.getClass().getName(), w.getScreenWidth(), w.getScreenHeight(), width, height, w.getGuiScale(),
+                    viewW, viewH, glassX, glassY, glassW, glassH);
+        }
         mapX = glassX + (glassW - viewW * mapScale) / 2;
         mapY = glassY + (glassH - viewH * mapScale) / 2;
     }
@@ -353,6 +359,8 @@ public class TabletScreen extends Screen {
         VirtualMouse.sized = true;
         var window = minecraft.getWindow();
         var scale = window.getGuiScale();
+        // Essential reads the scale while drawing too: with the player's own, its layout spills over the display
+        if (Essential.owns(inner)) window.setGuiScale(essentialScale());
         try {
             action.run();
         } finally {
@@ -364,10 +372,12 @@ public class TabletScreen extends Screen {
     /** Essential's screens set their own GUI scale until they close; on the tablet that would shrink the whole frame. */
     private void keepScale(int scale) {
         var window = minecraft.getWindow();
-        if (window.getGuiScale() != scale) window.setGuiScale(scale);
+        if (window.getGuiScale() == scale) return;
+        window.setGuiScale(scale);
     }
 
-    private void forward(Runnable action) {
+    private void forward(Runnable run) {
+        Runnable action = Essential.owns(inner) ? () -> sized(run) : run;
         boolean before = forwarding, mouseBefore = VirtualMouse.active;
         forwarding = true;
         var window = minecraft.getWindow();
@@ -413,6 +423,12 @@ public class TabletScreen extends Screen {
 
     private boolean faked() {
         return minecraft.mouseHandler.xpos() < -10_000 || minecraft.mouseHandler.ypos() < -10_000;
+    }
+
+    private boolean leftDown() {
+        var x = org.lwjgl.BufferUtils.createFloatBuffer(1);
+        var y = org.lwjgl.BufferUtils.createFloatBuffer(1);
+        return (SDLMouse.SDL_GetMouseState(x, y) & SDLMouse.SDL_BUTTON_LMASK) != 0;
     }
 
     /** A click made while the position was faked carries the fake one. */
@@ -555,14 +571,37 @@ public class TabletScreen extends Screen {
     }
 
     private boolean scaleTouched;
+    /** The player's own "GUI scale" option: Essential overwrites it while one of its screens is open. */
+    private int homeScale;
+
+    /** Essential resizes every screen to its own scale; the tablet itself stays at the player's. */
+    private void keepOwnSize() {
+        if (!Essential.owns(inner)) {
+            homeScale = minecraft.options.guiScale().get();
+            return;
+        }
+        var window = minecraft.getWindow();
+        int own = window.calculateScale(homeScale, minecraft.isEnforceUnicode());
+        window.setGuiScale(own);
+        width = (window.getWidth() + own - 1) / own;
+        height = (window.getHeight() + own - 1) / own;
+    }
+
+    /** The GUI scale Essential picks for its own screens: the most that leaves 650 x 360 units, from 1 to 4. */
+    private int essentialScale() {
+        var window = minecraft.getWindow();
+        return Math.min(Math.clamp(window.getWidth() / 650, 1, 4), Math.clamp(window.getHeight() / 360, 1, 4));
+    }
+    private int drags;
 
     @Override
     public void tick() {
         // Essential's screens change the GUI scale and may leave it so after closing: put the player's own back, once.
         // Only after them: rebuilding the screen over and over would cut off any slider being dragged
         var window = minecraft.getWindow();
-        if (Essential.owns(inner)) scaleTouched = true;
-        else if (scaleTouched || width != window.getGuiScaledWidth()) {
+        if (Essential.owns(inner)) {
+            scaleTouched = true;
+        } else if (scaleTouched || width != window.getGuiScaledWidth()) {
             scaleTouched = false;
             minecraft.resizeGui();
         }
@@ -638,7 +677,12 @@ public class TabletScreen extends Screen {
             Screen before = inner;
             sized(() -> Essential.click(mapped.x(), mapped.y(), mapped.button(), true));
             // a screen Essential has just opened must not get the same click
-            if (minecraft.gui.screen() == this && inner == before) inner.mouseClicked(mapped, doubleClick);
+            if (minecraft.gui.screen() == this && inner == before) {
+                drags = 0;
+                boolean taken = inner.mouseClicked(mapped, doubleClick);
+                KpkClient.LOG.info("[diag] click {},{} button {} screen {} taken {} focused {}",
+                        (int) mapped.x(), (int) mapped.y(), mapped.button(), inner.getClass().getName(), taken, inner.getFocused());
+            }
         });
         return true;
     }
@@ -646,6 +690,12 @@ public class TabletScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent pressed) {
         MouseButtonEvent event = real(pressed);
+        // some releases arrive with the button still down, which would end the drag of a slider
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && leftDown()) {
+            KpkClient.LOG.info("[diag] ignored a release with the button held", new Throwable());
+            return true;
+        }
+        KpkClient.LOG.info("[diag] release after {} drags", drags);
         if (inner != null && ready()) forward(() -> {
             sized(() -> Essential.click(0, 0, 0, false));
             inner.mouseReleased(map(event));
@@ -656,7 +706,11 @@ public class TabletScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent pressed, double dx, double dy) {
         MouseButtonEvent event = real(pressed);
-        if (inner != null && ready()) forward(() -> inner.mouseDragged(map(event), dx / mapScale, dy / mapScale));
+        if (inner != null && ready()) forward(() -> {
+            if (drags++ % 10 == 0) KpkClient.LOG.info("[diag] drag {} at {} dragging {} focused {}", drags,
+                    (int) map(event).x(), inner.isDragging(), inner.getFocused());
+            inner.mouseDragged(map(event), dx / mapScale, dy / mapScale);
+        });
         return true;
     }
 

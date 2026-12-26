@@ -95,6 +95,12 @@ public class HeldLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         return value[0];
     }
 
+    /** How far into the backpack pose the player's own figure is, 0..1. */
+    public static float posing(Entity entity) {
+        if (entity != Minecraft.getInstance().player || !digging(entity)) return 0;
+        return ua.kpk.anim.Anim.ramp(swing(entity), 0.15f, 0.8f);
+    }
+
     public static boolean holds(AvatarRenderState state) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return false;
@@ -146,11 +152,11 @@ public class HeldLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
                 pose.pushPose();
                 // off the back, round the left shoulder (+x), to the front
                 // held out before the chest, turned sideways: the picture towards the right hand, the straps to the left
-                pose.translate(j * j * 0.16f + 2 * k * j * 0.8f + k * k * 0.08f,
-                        j * j * 0.35f + 2 * k * j * 0.25f + k * k * 0.5f,
-                        j * j * 0.3f + 2 * k * j * 0.05f - k * k * 0.5f);
+                pose.translate(j * j * 0.16f + 2 * k * j * 0.8f + k * k * 0.22f,
+                        j * j * 0.35f + 2 * k * j * 0.25f + k * k * 0.66f,
+                        j * j * 0.3f + 2 * k * j * 0.05f - k * k * 0.48f);
                 pose.rotateDegrees(Axis.YP, 180 - 90 * k);
-                pose.scale(0.062f, 0.062f, 0.062f);
+                pose.scale(0.074f, 0.074f, 0.074f);
                 TabletRenderer.submitBackpack(pose, collector, light);
                 pose.popPose();
             }
