@@ -1,0 +1,4 @@
+build/
+build-*/
+!build-26.2.sh
+*.jar
