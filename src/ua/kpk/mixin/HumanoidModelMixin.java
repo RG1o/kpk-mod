@@ -29,11 +29,11 @@ public class HumanoidModelMixin {
                 // then the right one goes into the side with the picture
                 float grab = ua.kpk.anim.Anim.ramp(swing, 0, 0.2f), round = ua.kpk.anim.Anim.ramp(swing, 0.15f, 0.8f),
                         in = ua.kpk.anim.Anim.ramp(swing, 0.55f, 1);
-                leftArm.xRot += (-2.6f + 0.95f * round - leftArm.xRot) * grab;
-                leftArm.yRot += (0.1f * round - leftArm.yRot) * grab;
+                leftArm.xRot += (-2.6f + 1.25f * round - leftArm.xRot) * grab;
+                leftArm.yRot += (-0.15f * round - leftArm.yRot) * grab;
                 leftArm.zRot += (-0.6f * (1 - round) - leftArm.zRot) * grab;
                 rightArm.xRot += (-1.05f - rightArm.xRot) * in;
-                rightArm.yRot += (-0.35f - rightArm.yRot) * in;
+                rightArm.yRot += (-0.5f - rightArm.yRot) * in;
                 rightArm.zRot *= 1 - in;
                 head.xRot += 0.35f * round;
                 avatar.rightHandItemState.clear();
